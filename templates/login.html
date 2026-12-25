@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Login — CampusFind</title>
+  <meta
+    name="description"
+    content="Log in to your CampusFind student account to submit reports and manage your dashboard."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link">Lost Items</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link">Found Items</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report Item</a>
+        <a href="{{ url_for('login') }}" class="btn btn-nav-login">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="auth-section">
+      <div class="container auth-container">
+        <div class="auth-card">
+          <div class="auth-header">
+            <span class="hero-badge auth-badge">Welcome Back</span>
+            <h1 class="auth-title">Student Login</h1>
+            <p class="auth-subtitle">
+              Sign in with your college email to report items and view your dashboard.
+            </p>
+          </div>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              <div class="flash-stack">
+                {% for category, message in messages %}
+                  <div class="flash-message flash-{{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endwith %}
+
+          {% if errors.get('form') %}
+            <div class="form-error-banner" role="alert">{{ errors.get('form') }}</div>
+          {% endif %}
+
+          <form
+            class="auth-form"
+            id="loginForm"
+            method="POST"
+            action="{{ url_for('login') }}"
+            novalidate
+          >
+            <input type="hidden" name="next" value="{{ next_url }}" />
+
+            <div class="form-group {% if errors.get('email') %}has-error{% endif %}">
+              <label for="email">College Email <span class="required-star">*</span></label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value="{{ form_data.get('email', '') }}"
+                placeholder="e.g., student@college.edu"
+                maxlength="120"
+                autocomplete="email"
+                required
+              />
+              <span class="error-text" id="emailError" role="alert">{{ errors.get('email', '') }}</span>
+            </div>
+
+            <div class="form-group {% if errors.get('password') %}has-error{% endif %}">
+              <label for="password">Password <span class="required-star">*</span></label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+              <span class="error-text" id="passwordError" role="alert">{{ errors.get('password', '') }}</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg auth-submit">
+              Log In
+            </button>
+          </form>
+
+          <p class="auth-switch">
+            New to CampusFind?
+            <a href="{{ url_for('register') }}">Create a student account</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;A simple student-built portal to help recover lost items on campus.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Campus Lost &amp; Found Management System</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>

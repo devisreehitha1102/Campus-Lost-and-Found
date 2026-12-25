@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Dashboard — CampusFind</title>
+  <meta
+    name="description"
+    content="Manage your reported lost and found items, review claim requests, and confirm returns on CampusFind."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link">Lost Items</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link">Found Items</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report Item</a>
+        <a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a>
+        <form method="POST" action="{{ url_for('logout') }}" class="nav-logout-form">
+          <button type="submit" class="btn btn-nav-logout">Logout</button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Dashboard Welcome Header -->
+    <section class="dash-hero">
+      <div class="container dash-hero-inner">
+        <div>
+          <span class="hero-badge auth-badge">Student Dashboard</span>
+          <h1 class="dash-title">Hello, {{ student.full_name }}</h1>
+          <p class="dash-subtitle">{{ student.email }}</p>
+        </div>
+
+        <div class="dash-actions">
+          <a href="{{ url_for('report_lost') }}" class="btn btn-primary">
+            Report Lost Item
+          </a>
+          <a href="{{ url_for('report_found') }}" class="btn btn-secondary">
+            Report Found Item
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Body -->
+    <section class="dash-section">
+      <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack dash-flash">
+              {% for category, message in messages %}
+                <div class="flash-message flash-{{ category }}" role="status">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <!-- Notification Banner for Pending Incoming Claims -->
+        {% if pending_incoming_count > 0 %}
+          <div class="notify-banner" role="alert">
+            <div class="notify-dot" aria-hidden="true"></div>
+            <div>
+              <strong>
+                You have {{ pending_incoming_count }} pending claim
+                {% if pending_incoming_count == 1 %}request{% else %}requests{% endif %}
+                to review!
+              </strong>
+              <span>Check the Incoming Claims section below to verify ownership and approve or reject.</span>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- Summary Cards -->
+        <div class="dash-stats-grid" aria-label="Your report summary">
+          <div class="dash-stat-card">
+            <span class="dash-stat-label">Total Reports</span>
+            <strong class="dash-stat-value">{{ stats.total }}</strong>
+          </div>
+          <div class="dash-stat-card">
+            <span class="dash-stat-label">Lost Reports</span>
+            <strong class="dash-stat-value text-lost">{{ stats.lost }}</strong>
+          </div>
+          <div class="dash-stat-card">
+            <span class="dash-stat-label">Found Reports</span>
+            <strong class="dash-stat-value text-found">{{ stats.found }}</strong>
+          </div>
+          <div class="dash-stat-card">
+            <span class="dash-stat-label">Pending Claims</span>
+            <strong class="dash-stat-value">{{ stats.pending_claims }}</strong>
+          </div>
+        </div>
+
+        <!-- 1. Incoming Claims on My Found Items (Notifications & Approval) -->
+        <div class="dash-group" id="incoming-claims">
+          <div class="dash-group-header">
+            <h2>Incoming Claims on My Found Items</h2>
+            <span class="dash-count">{{ incoming_claims | length }}</span>
+          </div>
+
+          {% if incoming_claims %}
+            <div class="claims-list">
+              {% for claim in incoming_claims %}
+                <article class="claim-card">
+                  <div class="claim-card-top">
+                    <div>
+                      <p class="claim-item-label">Found Item: <strong>{{ claim.item_name }}</strong></p>
+                      <p class="claim-meta-line">
+                        Claimed by <strong>{{ claim.claimant_name }}</strong>
+                        ({{ claim.claimant_email }}) &bull; {{ claim.created_at }}
+                      </p>
+                    </div>
+                    <span class="status-pill status-{{ claim.status | lower }}">
+                      {{ claim.status }}
+                    </span>
+                  </div>
+
+                  <div class="claim-proof-box">
+                    <p class="claim-proof-label">Ownership Verification Details</p>
+                    <p class="claim-proof-text">{{ claim.verification_details }}</p>
+                  </div>
+
+                  {% if claim.status == 'Pending' and claim.item_report_status != 'Returned' %}
+                    <div class="claim-actions-row">
+                      <form method="POST" action="{{ url_for('approve_claim', claim_id=claim.id) }}">
+                        <button type="submit" class="btn btn-primary dash-action-btn">
+                          Approve Claim
+                        </button>
+                      </form>
+                      <form method="POST" action="{{ url_for('reject_claim', claim_id=claim.id) }}">
+                        <button type="submit" class="btn btn-secondary dash-action-btn btn-danger-outline">
+                          Reject
+                        </button>
+                      </form>
+                    </div>
+                  {% elif claim.status == 'Approved' and claim.item_report_status != 'Returned' %}
+                    <div class="handover-box">
+                      <p class="handover-hint">
+                        Claim approved! Contact <strong>{{ claim.claimant_name }}</strong> at
+                        <strong>{{ claim.claimant_email }}</strong> to arrange handover.
+                        Once handed over, confirm below:
+                      </p>
+                      <form method="POST" action="{{ url_for('confirm_item_return', item_id=claim.item_id) }}" class="handover-form">
+                        <label class="handover-check">
+                          <input type="checkbox" name="confirmHandover" value="yes" required />
+                          <span>I confirm this item has been physically handed over to {{ claim.claimant_name }}.</span>
+                        </label>
+                        <button type="submit" class="btn btn-primary dash-action-btn">
+                          Confirm Handover &amp; Mark Returned
+                        </button>
+                      </form>
+                    </div>
+                  {% elif claim.item_report_status == 'Returned' and claim.status == 'Approved' %}
+                    <p class="claim-done-note">
+                      Item handover confirmed and marked as <strong>Returned</strong>.
+                    </p>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state dash-empty">
+              <p class="empty-title">No incoming claims yet</p>
+              <p class="empty-desc">When another student submits a claim on one of your found items, you will be notified here.</p>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- 2. My Reported Found Items -->
+        <div class="dash-group">
+          <div class="dash-group-header">
+            <h2>My Reported Found Items</h2>
+            <span class="dash-count">{{ found_reports | length }}</span>
+          </div>
+
+          {% if found_reports %}
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Return Confirmation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in found_reports %}
+                    <tr>
+                      <td>
+                        <div class="dash-item-cell">
+                          {% if item.image_url %}
+                            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="dash-thumb" />
+                          {% endif %}
+                          <div>
+                            <p class="dash-item-name">{{ item.name }}</p>
+                            <p class="dash-item-desc">{{ item.description }}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{{ item.category }}</td>
+                      <td>{{ item.location }}</td>
+                      <td class="nowrap">{{ item.date }}</td>
+                      <td>
+                        <span class="status-pill {% if item.report_status == 'Returned' %}status-returned{% else %}status-open{% endif %}">
+                          {{ item.report_status }}
+                        </span>
+                      </td>
+                      <td>
+                        {% if item.report_status == 'Returned' %}
+                          <span class="table-note">Returned to owner</span>
+                        {% elif item.has_approved_claim %}
+                          <a href="#incoming-claims" class="btn btn-primary dash-action-btn">
+                            Confirm Handover
+                          </a>
+                        {% else %}
+                          <span class="table-note">Awaiting approved claim</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state dash-empty">
+              <p class="empty-title">No found items reported yet</p>
+              <p class="empty-desc">Found something on campus? Help return it to its owner.</p>
+              <a href="{{ url_for('report_found') }}" class="btn btn-secondary">Report Found Item</a>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- 3. My Reported Lost Items -->
+        <div class="dash-group">
+          <div class="dash-group-header">
+            <h2>My Reported Lost Items</h2>
+            <span class="dash-count">{{ lost_reports | length }}</span>
+          </div>
+
+          {% if lost_reports %}
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in lost_reports %}
+                    <tr>
+                      <td>
+                        <div class="dash-item-cell">
+                          {% if item.image_url %}
+                            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="dash-thumb" />
+                          {% endif %}
+                          <div>
+                            <p class="dash-item-name">{{ item.name }}</p>
+                            <p class="dash-item-desc">{{ item.description }}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{{ item.category }}</td>
+                      <td>{{ item.location }}</td>
+                      <td class="nowrap">{{ item.date }}</td>
+                      <td>
+                        <span class="status-pill {% if item.report_status == 'Resolved' %}status-found{% else %}status-open{% endif %}">
+                          {{ item.report_status }}
+                        </span>
+                      </td>
+                      <td>
+                        <form method="POST" action="{{ url_for('toggle_item_status', item_id=item.id) }}">
+                          <button type="submit" class="btn btn-secondary dash-action-btn">
+                            {% if item.report_status == 'Resolved' %}
+                              Reopen
+                            {% else %}
+                              Mark Resolved
+                            {% endif %}
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state dash-empty">
+              <p class="empty-title">No lost items reported yet</p>
+              <p class="empty-desc">Lost something on campus? Submit a report to track it here.</p>
+              <a href="{{ url_for('report_lost') }}" class="btn btn-primary">Report Lost Item</a>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- 4. My Submitted Claims -->
+        <div class="dash-group">
+          <div class="dash-group-header">
+            <h2>My Submitted Claims</h2>
+            <span class="dash-count">{{ my_claims | length }}</span>
+          </div>
+
+          {% if my_claims %}
+            <div class="claims-list">
+              {% for claim in my_claims %}
+                <article class="claim-card">
+                  <div class="claim-card-top">
+                    <div>
+                      <p class="claim-item-label">
+                        Item: <strong>{{ claim.item_name }}</strong> ({{ claim.item_category }})
+                      </p>
+                      <p class="claim-meta-line">
+                        {{ claim.item_location }} &bull; Claimed on {{ claim.created_at }}
+                      </p>
+                    </div>
+                    <div class="claim-badges">
+                      <span class="status-pill status-{{ claim.status | lower }}">
+                        {{ claim.status }}
+                      </span>
+                      {% if claim.item_report_status == 'Returned' %}
+                        <span class="status-pill status-returned">Returned</span>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <p class="claim-proof-text">{{ claim.verification_details }}</p>
+
+                  {% if claim.status == 'Approved' and claim.item_report_status != 'Returned' %}
+                    <p class="claim-approved-note">
+                      Your claim was <strong>Approved</strong>!
+                      {% if claim.reporter_email %}
+                        Contact <strong>{{ claim.reporter_name }}</strong> at
+                        <strong>{{ claim.reporter_email }}</strong> to arrange pickup.
+                      {% endif %}
+                    </p>
+                  {% elif claim.status == 'Approved' and claim.item_report_status == 'Returned' %}
+                    <p class="claim-done-note">
+                      Handover confirmed — this item has been marked as <strong>Returned</strong>.
+                    </p>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state dash-empty">
+              <p class="empty-title">No claims submitted yet</p>
+              <p class="empty-desc">Spot something you lost on the Found Items page? Submit a claim to verify ownership.</p>
+              <a href="{{ url_for('found_items') }}" class="btn btn-secondary">Browse Found Items</a>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;A simple student-built portal to help recover lost items on campus.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Campus Lost &amp; Found Management System</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>

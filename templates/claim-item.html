@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claim Found Item — CampusFind</title>
+  <meta
+    name="description"
+    content="Submit ownership verification details to claim a found item on CampusFind."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link">Lost Items</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link active">Found Items</a>
+        <a href="{{ url_for('report_found') }}" class="nav-link">Report Item</a>
+        <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+        <form method="POST" action="{{ url_for('logout') }}" class="nav-logout-form">
+          <button type="submit" class="btn btn-nav-logout">Logout</button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="report-hero">
+      <div class="container report-container">
+        <a href="{{ url_for('found_items') }}" class="back-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          Back to Found Items
+        </a>
+
+        <div class="report-header-row">
+          <span class="status-pill {% if is_returned %}status-returned{% else %}status-found{% endif %}">
+            {% if is_returned %}Returned{% else %}Found Item{% endif %}
+          </span>
+          <h1 class="report-title">Claim Found Item</h1>
+          <p class="report-subtitle">
+            Provide specific details only the owner would know so the reporter can verify your claim.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="report-section">
+      <div class="container report-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack dash-flash">
+              {% for category, message in messages %}
+                <div class="flash-message flash-{{ category }}" role="alert">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <!-- Found Item Summary Card -->
+        <div class="claim-item-summary">
+          {% if item.image_url %}
+            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="claim-item-img" />
+          {% endif %}
+          <div class="claim-item-info">
+            <p class="item-category">{{ item.category }}</p>
+            <h2 class="claim-item-title">{{ item.name }}</h2>
+            <p class="claim-item-desc">{{ item.description }}</p>
+            <p class="claim-item-meta">
+              {{ item.location }} &bull; Reported {{ item.date }}
+            </p>
+          </div>
+        </div>
+
+        {% if is_own_item %}
+          <div class="claim-notice-card">
+            <h3>You reported this item</h3>
+            <p>Students cannot submit claims for their own reported items. Check your dashboard to review incoming claims from other students.</p>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+          </div>
+        {% elif is_returned %}
+          <div class="claim-notice-card">
+            <h3>Item Already Returned</h3>
+            <p>This found item has already been handed back to its verified owner and is closed to new claims.</p>
+            <a href="{{ url_for('found_items') }}" class="btn btn-secondary">Browse Other Found Items</a>
+          </div>
+        {% elif existing_claim %}
+          <div class="claim-notice-card">
+            <span class="status-pill status-{{ existing_claim.status | lower }}">
+              Claim {{ existing_claim.status }}
+            </span>
+            <h3>You already submitted a claim</h3>
+            <p>Your ownership verification request is currently <strong>{{ existing_claim.status }}</strong>. Track updates from your student dashboard.</p>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary">View My Claims</a>
+          </div>
+        {% else %}
+          <!-- Ownership Verification Form -->
+          <form
+            class="report-card"
+            id="claimForm"
+            method="POST"
+            action="{{ url_for('claim_item', item_id=item.id) }}"
+            novalidate
+          >
+            <div class="form-group {% if errors.get('verificationDetails') %}has-error{% endif %}">
+              <label for="verificationDetails">
+                Ownership Verification Details <span class="required-star">*</span>
+              </label>
+              <textarea
+                id="verificationDetails"
+                name="verificationDetails"
+                rows="5"
+                maxlength="600"
+                placeholder="Describe unique proof that only the owner would know (e.g., hidden sticker, scratch mark, contents inside, phone wallpaper, initials, or approximate time you lost it)..."
+                required
+              >{{ form_data.get('verificationDetails', '') }}</textarea>
+              <span class="error-text" id="verificationDetailsError" role="alert">
+                {{ errors.get('verificationDetails', '') }}
+              </span>
+            </div>
+
+            <p class="form-note">
+              Your name and verification message will be sent privately to the student who reported this item.
+              If approved, they can coordinate handover and confirm the return.
+            </p>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg">
+                Submit Claim Request
+              </button>
+              <a href="{{ url_for('found_items') }}" class="btn btn-secondary btn-lg">
+                Cancel
+              </a>
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;A simple student-built portal to help recover lost items on campus.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Campus Lost &amp; Found Management System</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>

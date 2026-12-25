@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lost Items — CampusFind</title>
+  <meta
+    name="description"
+    content="Browse and search lost items reported across campus on CampusFind."
+  />
+
+  <!-- Clean modern font (falls back smoothly to system fonts if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Reuse homepage styles + listing page styles -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/items.css') }}" />
+</head>
+<body data-page-status="lost">
+  <!-- ==================================================
+       NAVIGATION BAR
+       ================================================== -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link active">Lost Items</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link">Found Items</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report Item</a>
+        {% if current_student %}
+          <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+          <form method="POST" action="{{ url_for('logout') }}" class="nav-logout-form">
+            <button type="submit" class="btn btn-nav-logout">Logout</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn btn-nav-login">Login</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================================================
+         PAGE HEADER
+         ================================================== -->
+    <section class="listing-hero">
+      <div class="container listing-hero-inner">
+        <div>
+          <span class="status-pill status-lost">Lost Items</span>
+          <h1 class="listing-title">Reported Lost Items</h1>
+          <p class="listing-subtitle">
+            Browse belongings students are looking for across campus.
+            If you recognize something, help return it!
+          </p>
+        </div>
+
+        <a href="{{ url_for('report_lost') }}" class="btn btn-primary btn-lg">
+          Report a Lost Item
+        </a>
+      </div>
+    </section>
+
+    <!-- ==================================================
+         SEARCH, FILTERS & ITEMS GRID
+         ================================================== -->
+    <section class="listing-section">
+      <div class="container">
+        <!-- Search & Filter Bar (submits via GET or filters live via /api/items) -->
+        <form class="filter-bar" id="filterForm" method="GET" action="{{ url_for('lost_items') }}" aria-label="Search and filter lost items">
+          <div class="filter-field filter-search">
+            <label for="searchInput">Search by item name</label>
+            <div class="input-with-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+              </svg>
+              <input
+                type="search"
+                id="searchInput"
+                name="q"
+                value="{{ filters.q }}"
+                placeholder="e.g., Calculator, ID Card, Keys..."
+                aria-label="Search lost items by name"
+              />
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label for="categoryFilter">Category</label>
+            <select id="categoryFilter" name="category">
+              <option value="all" {% if filters.category == 'all' %}selected{% endif %}>All Categories</option>
+              {% for cat in ['ID Card', 'Electronics', 'Books', 'Keys', 'Others'] %}
+                <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="locationFilter">Location</label>
+            <select id="locationFilter" name="location">
+              <option value="all" {% if filters.location == 'all' %}selected{% endif %}>All Locations</option>
+              {% for loc in locations %}
+                <option value="{{ loc }}" {% if filters.location == loc %}selected{% endif %}>{{ loc }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-secondary filter-reset-btn" id="clearFiltersBtn">
+            Reset
+          </button>
+        </form>
+
+        <!-- Results Counter -->
+        <p class="results-count" id="resultsCount" aria-live="polite"></p>
+
+        <!-- Items Grid (populated from SQLite via js/items.js) -->
+        <div class="items-grid" id="itemsGrid"></div>
+
+        <!-- Empty Search / Empty Database State -->
+        <div class="empty-state hidden" id="emptyState">
+          <p class="empty-title" id="emptyTitle">No matching items found</p>
+          <p class="empty-desc" id="emptyDesc">Try searching a different item name or resetting your filters.</p>
+          <button type="button" class="btn btn-secondary" id="emptyResetBtn">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================================================
+       FOOTER
+       ================================================== -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;A simple student-built portal to help recover lost items on campus.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Campus Lost &amp; Found Management System</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================================================
+       ITEM DETAILS MODAL
+       ================================================== -->
+  <div class="modal-backdrop hidden" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="status-pill" id="modalStatus">Lost</span>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-image-wrap hidden" id="modalImageWrap">
+        <img id="modalImage" src="" alt="" />
+      </div>
+
+      <h3 class="modal-title" id="modalTitle">Item Title</h3>
+      <p class="modal-desc" id="modalDesc">Item description goes here.</p>
+
+      <dl class="modal-details">
+        <div>
+          <dt>Category</dt>
+          <dd id="modalCategory">-</dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd id="modalLocation">-</dd>
+        </div>
+        <div>
+          <dt>Date Reported</dt>
+          <dd id="modalDate">-</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd id="modalStatusText">-</dd>
+        </div>
+      </dl>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="modalActionBtn">
+          I Found This Item
+        </button>
+        <button type="button" class="btn btn-secondary" id="modalDoneBtn">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite">
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- Initial database items passed safely from Flask as JSON -->
+  <script id="initialItemsData" type="application/json">{{ items | tojson }}</script>
+  <script id="initialTotalCount" type="application/json">{{ total_count | tojson }}</script>
+
+  <script src="{{ url_for('static', filename='js/items.js') }}"></script>
+</body>
+</html>

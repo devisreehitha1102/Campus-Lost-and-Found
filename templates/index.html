@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusFind — Campus Lost &amp; Found</title>
+  <meta
+    name="description"
+    content="CampusFind helps students report and recover lost or found items across campus."
+  />
+
+  <!-- Clean modern font (falls back smoothly to system fonts if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- ==================================================
+       1. NAVIGATION BAR
+       ================================================== -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <!-- Brand Logo -->
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+      </a>
+
+      <!-- Mobile Menu Button -->
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link active" data-nav="home">Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link">Lost Items</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link">Found Items</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report Item</a>
+        {% if current_student %}
+          <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+          <form method="POST" action="{{ url_for('logout') }}" class="nav-logout-form">
+            <button type="submit" class="btn btn-nav-logout">Logout</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn btn-nav-login">Login</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container home-flash-wrap">
+          {% for category, message in messages %}
+            <div class="home-flash home-flash-{{ category }}" role="status">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    <!-- ==================================================
+         2. WELCOME / HERO SECTION
+         ================================================== -->
+    <section class="hero" id="home">
+      <div class="container hero-grid">
+        <!-- Left Content -->
+        <div class="hero-content">
+          <span class="hero-badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            Campus Lost &amp; Found Portal
+          </span>
+
+          <h1 class="hero-title">
+            Lost Something on Campus? <span>Let's Find It!</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Report misplaced belongings or help a fellow student reunite with
+            their lost items quickly, all in one organized place.
+          </p>
+
+          <!-- Primary Action Buttons -->
+          <div class="hero-actions">
+            <a
+              href="{{ url_for('report_lost') }}"
+              class="btn btn-primary btn-lg"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              Report Lost Item
+            </a>
+
+            <a
+              href="{{ url_for('report_found') }}"
+              class="btn btn-secondary btn-lg"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+              Report Found Item
+            </a>
+          </div>
+
+          <!-- Live Counts from SQLite -->
+          <div class="hero-stats" aria-label="Report summary">
+            <div class="stat-item">
+              <strong id="statTotal">{{ counts.total }}</strong>
+              <span>Total Reports</span>
+            </div>
+            <div class="stat-divider" aria-hidden="true"></div>
+            <div class="stat-item">
+              <strong id="statLost">{{ counts.lost }}</strong>
+              <span>Items Lost</span>
+            </div>
+            <div class="stat-divider" aria-hidden="true"></div>
+            <div class="stat-item">
+              <strong id="statFound">{{ counts.found }}</strong>
+              <span>Items Found</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Visual Card Illustration -->
+        <div class="hero-visual" aria-hidden="true">
+          <div class="preview-card preview-card-back">
+            <div class="preview-icon blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <line x1="7" y1="10" x2="11" y2="10"></line>
+                <line x1="7" y1="14" x2="15" y2="14"></line>
+              </svg>
+            </div>
+            <div>
+              <p class="preview-title">Student ID Card</p>
+              <p class="preview-meta">Central Library &bull; Quick Report</p>
+            </div>
+            <span class="status-pill status-found">Found</span>
+          </div>
+
+          <div class="preview-card preview-card-main">
+            <div class="preview-top">
+              <div class="preview-icon navy">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+              </div>
+              <span class="status-pill status-lost">Lost</span>
+            </div>
+            <p class="preview-main-title">Black Dell Laptop Charger</p>
+            <p class="preview-main-desc">
+              65W USB-C charger left near the back row power socket in Lab 3.
+            </p>
+            <div class="preview-footer">
+              <span>CS Block &bull; Lab 3</span>
+              <span class="preview-match">Easy to Track</span>
+            </div>
+          </div>
+
+          <div class="preview-card preview-card-badge">
+            <span class="check-circle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <div>
+              <p class="preview-badge-title">Quick &amp; Safe</p>
+              <p class="preview-badge-sub">Verified by campus students</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================
+         3. RECENTLY REPORTED ITEMS SECTION
+         ================================================== -->
+    <section class="items-section" id="recent-items">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Recently Reported Items</h2>
+            <p class="section-subtitle">
+              Browse the latest lost and found reports saved in the CampusFind database.
+            </p>
+          </div>
+
+          <!-- Filter Tabs & Search Box -->
+          <div class="controls-bar">
+            <div class="filter-tabs" role="tablist" aria-label="Filter items by status">
+              <button type="button" class="filter-btn active" data-filter="all" role="tab" aria-selected="true">
+                All
+              </button>
+              <button type="button" class="filter-btn" data-filter="lost" role="tab" aria-selected="false">
+                Lost
+              </button>
+              <button type="button" class="filter-btn" data-filter="found" role="tab" aria-selected="false">
+                Found
+              </button>
+            </div>
+
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+              </svg>
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="Search items by name..."
+                aria-label="Search recently reported items"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Item Cards Grid (populated dynamically from Flask + SQLite) -->
+        <div class="items-grid" id="itemsGrid"></div>
+
+        <!-- Shown when there are no items yet or no matching results -->
+        <div class="empty-state hidden" id="emptyState">
+          <p class="empty-title" id="emptyTitle">No items reported yet</p>
+          <p class="empty-desc" id="emptyDesc">
+            Submit a lost or found item report to see it appear here.
+          </p>
+          <button type="button" class="btn btn-secondary hidden" id="resetFiltersBtn">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================================================
+       4. SIMPLE FOOTER
+       ================================================== -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;A simple student-built portal to help recover lost items on campus.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Campus Lost &amp; Found Management System</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================================================
+       ITEM DETAILS MODAL (for "View Details" button)
+       ================================================== -->
+  <div class="modal-backdrop hidden" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="status-pill" id="modalStatus">Lost</span>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">
+          &times;
+        </button>
+      </div>
+
+      <div class="home-modal-image-wrap hidden" id="modalImageWrap">
+        <img id="modalImage" src="" alt="" />
+      </div>
+
+      <h3 class="modal-title" id="modalTitle">Item Title</h3>
+      <p class="modal-desc" id="modalDesc">Item description goes here.</p>
+
+      <dl class="modal-details">
+        <div>
+          <dt>Category</dt>
+          <dd id="modalCategory">-</dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd id="modalLocation">-</dd>
+        </div>
+        <div>
+          <dt>Date Reported</dt>
+          <dd id="modalDate">-</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd id="modalStatusText">-</dd>
+        </div>
+      </dl>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="modalActionBtn">
+          Contact Reporter
+        </button>
+        <button type="button" class="btn btn-secondary" id="modalDoneBtn">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================
+       TOAST NOTIFICATION (for coming-soon actions)
+       ================================================== -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite">
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- Initial database items passed safely from Flask as JSON -->
+  <script id="initialItemsData" type="application/json">{{ recent_items | tojson }}</script>
+
+  <!-- JavaScript -->
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

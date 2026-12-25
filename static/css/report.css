@@ -1,0 +1,450 @@
+/* ==================================================
+   CampusFind — Report Lost & Found Form Styles
+   Reuses theme variables and buttons from style.css
+   ================================================== */
+
+.report-container {
+  max-width: 760px;
+}
+
+/* ---------- 1. Page Header ---------- */
+.report-hero {
+  background: linear-gradient(180deg, var(--white) 0%, var(--blue-50) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 36px 0 40px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--blue-700);
+  margin-bottom: 20px;
+  transition: gap var(--transition), color var(--transition);
+}
+
+.back-link svg {
+  width: 17px;
+  height: 17px;
+}
+
+.back-link:hover {
+  color: var(--blue-900);
+  gap: 9px;
+}
+
+.report-switcher {
+  display: inline-flex;
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.switch-tab {
+  padding: 8px 18px;
+  border-radius: 7px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-body);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.switch-tab:hover {
+  color: var(--blue-700);
+}
+
+.switch-tab.active {
+  background-color: var(--blue-700);
+  color: var(--white);
+}
+
+.report-header-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.report-title {
+  font-size: clamp(1.75rem, 3.2vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-dark);
+  line-height: 1.2;
+}
+
+.report-subtitle {
+  color: var(--text-body);
+  font-size: 1rem;
+  max-width: 580px;
+}
+
+/* ---------- 2. Form Card ---------- */
+.report-section {
+  padding: 44px 0 72px;
+}
+
+.report-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-note {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.form-error-banner {
+  background-color: var(--lost-bg);
+  color: var(--lost-text);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.required-star {
+  color: var(--lost-text);
+  font-weight: 700;
+}
+
+.optional-tag {
+  font-weight: 500;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.form-group label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.form-group input[type="text"],
+.form-group input[type="date"],
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  color: var(--text-dark);
+  background-color: var(--white);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition),
+    background-color var(--transition);
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.5;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+/* Error styling when validation fails */
+.form-group.has-error input,
+.form-group.has-error select,
+.form-group.has-error textarea,
+.form-group.has-error .upload-area {
+  border-color: var(--lost-text);
+  background-color: #fef2f2;
+}
+
+.error-text {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--lost-text);
+  min-height: 1em;
+}
+
+.error-text:empty {
+  display: none;
+}
+
+/* ---------- 3. Optional Image Upload Box ---------- */
+.upload-area {
+  position: relative;
+  border: 2px dashed #bfdbfe;
+  border-radius: var(--radius-md);
+  background-color: var(--blue-50);
+  padding: 22px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.upload-area:hover,
+.upload-area.drag-over {
+  border-color: var(--blue-600);
+  background-color: #dbeafe;
+}
+
+.upload-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.upload-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--white);
+  color: var(--blue-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 4px;
+}
+
+.upload-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.upload-text {
+  font-size: 0.94rem;
+  color: var(--text-dark);
+}
+
+.upload-text strong {
+  color: var(--blue-700);
+}
+
+.upload-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Preview state after selecting an image */
+.image-preview {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  background-color: var(--white);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.image-preview img {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.preview-filename {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-img-btn {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: var(--lost-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.remove-img-btn:hover {
+  color: #7f1d1d;
+}
+
+/* ---------- 4. Form Buttons ---------- */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* ---------- 5. Success Confirmation Card ---------- */
+.success-card {
+  background-color: var(--white);
+  border: 1px solid #99f6e4;
+  border-radius: var(--radius-lg);
+  padding: 36px 32px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+.success-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background-color: var(--found-bg);
+  color: var(--found-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.success-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.success-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin-bottom: 8px;
+}
+
+.success-desc {
+  color: var(--text-body);
+  font-size: 0.98rem;
+  max-width: 500px;
+  margin: 0 auto 24px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  text-align: left;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  margin-bottom: 24px;
+}
+
+.summary-grid dt {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.summary-grid dd {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  word-break: break-word;
+}
+
+.success-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ---------- 6. Mobile Responsive Styles ---------- */
+@media (max-width: 640px) {
+  .report-hero {
+    padding: 28px 0 32px;
+  }
+
+  .report-switcher {
+    width: 100%;
+  }
+
+  .switch-tab {
+    flex: 1;
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 0.86rem;
+  }
+
+  .report-card,
+  .success-card {
+    padding: 22px 18px;
+  }
+
+  .form-row,
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-actions,
+  .success-actions {
+    flex-direction: column;
+  }
+
+  .form-actions .btn,
+  .success-actions .btn {
+    width: 100%;
+  }
+
+  .image-preview {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .remove-img-btn {
+    align-self: center;
+  }
+}
