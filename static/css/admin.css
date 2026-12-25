@@ -1,0 +1,466 @@
+/* ==================================================
+   CampusFind — Admin Login & Dashboard Styles
+   Extends theme variables from style.css & auth.css
+   ================================================== */
+
+/* ---------- 1. Admin Brand Accents ---------- */
+.admin-brand-icon {
+  background-color: var(--blue-900);
+}
+
+.admin-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--blue-100);
+  color: var(--blue-900);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-left: 2px;
+}
+
+.btn-admin-nav {
+  background-color: var(--blue-900);
+}
+
+.btn-admin-nav:hover {
+  background-color: #172554;
+}
+
+.admin-badge {
+  color: var(--blue-900);
+  border-color: #bfdbfe;
+  background-color: var(--white);
+}
+
+.admin-badge svg {
+  width: 15px;
+  height: 15px;
+  color: var(--blue-900);
+}
+
+/* ---------- 2. Admin Auth & Error Cards ---------- */
+.admin-auth-section {
+  background: radial-gradient(circle at 18% 20%, #dbeafe 0%, rgba(219, 234, 254, 0) 42%),
+    linear-gradient(180deg, var(--white) 0%, #f1f5f9 100%);
+}
+
+.admin-auth-card {
+  border-top: 4px solid var(--blue-900);
+}
+
+.admin-submit-btn {
+  background-color: var(--blue-900);
+  box-shadow: 0 4px 14px rgba(30, 58, 138, 0.25);
+}
+
+.admin-submit-btn:hover {
+  background-color: #172554;
+}
+
+.admin-error-card {
+  text-align: center;
+  align-items: center;
+  border-top: 4px solid var(--lost-text);
+}
+
+.admin-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* ---------- 3. Admin Dashboard Header & Banner ---------- */
+.admin-hero {
+  background: radial-gradient(circle at 90% 10%, #dbeafe 0%, rgba(219, 234, 254, 0) 45%),
+    linear-gradient(180deg, var(--white) 0%, var(--blue-50) 100%);
+}
+
+.admin-pending-banner {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.admin-pending-dot {
+  background-color: #d97706;
+}
+
+/* ---------- 4. 5-Card KPI Grid ---------- */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-bottom: 34px;
+}
+
+.admin-stat-card {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--blue-700);
+}
+
+.admin-stat-card:nth-child(2) {
+  border-top-color: var(--lost-text);
+}
+
+.admin-stat-card:nth-child(3) {
+  border-top-color: var(--found-text);
+}
+
+.admin-stat-card:nth-child(4) {
+  border-top-color: var(--blue-900);
+}
+
+.admin-stat-pending {
+  border-top-color: #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, var(--white) 100%);
+}
+
+.dash-stat-value.text-returned {
+  color: var(--blue-900);
+}
+
+.dash-stat-value.text-pending {
+  color: #b45309;
+}
+
+/* ---------- 5. Section Header & Filter Bar ---------- */
+.admin-group-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.admin-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-results-note {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.admin-filter-bar {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  grid-template-columns: minmax(200px, 1.8fr) repeat(4, minmax(120px, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.admin-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-filter-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.admin-filter-field input,
+.admin-filter-field select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: var(--text-dark);
+  background-color: var(--bg-page);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition),
+    background-color var(--transition);
+}
+
+.admin-filter-field input:focus,
+.admin-filter-field select:focus {
+  background-color: var(--white);
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.admin-search-wrap {
+  position: relative;
+}
+
+.admin-search-wrap svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.admin-search-wrap input {
+  padding-left: 34px;
+}
+
+.admin-filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-filter-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 0.88rem;
+}
+
+/* ---------- 6. Reports Management Table ---------- */
+.admin-table {
+  min-width: 980px;
+}
+
+.admin-item-cell {
+  max-width: 280px;
+  align-items: flex-start;
+}
+
+.admin-item-info {
+  min-width: 0;
+}
+
+.admin-thumb-fallback {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background-color: var(--blue-50);
+  border: 1px solid var(--blue-100);
+  color: var(--blue-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-thumb-fallback svg {
+  width: 20px;
+  height: 20px;
+}
+
+.admin-id-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.admin-item-cat {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--blue-700);
+  margin-bottom: 2px;
+}
+
+.admin-claim-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--blue-50);
+  border: 1px solid var(--blue-100);
+  color: var(--blue-900);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.admin-cell-primary {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.admin-cell-muted {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.admin-email-cell {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-cell-tiny {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.status-item-open {
+  background-color: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.status-item-resolved {
+  background-color: var(--found-bg);
+  color: var(--found-text);
+}
+
+.status-item-returned {
+  background-color: var(--blue-100);
+  color: var(--blue-900);
+}
+
+/* ---------- 7. Action Buttons ---------- */
+.admin-actions-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.admin-actions-cell form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.admin-btn-sm {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  border-radius: 7px;
+  gap: 4px;
+}
+
+.btn-approve {
+  background-color: var(--found-bg);
+  color: var(--found-text);
+  border-color: #99f6e4;
+}
+
+.btn-approve:hover {
+  background-color: #99f6e4;
+  color: #115e59;
+}
+
+.btn-reject {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+.btn-reject:hover {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.btn-delete {
+  background-color: var(--white);
+  color: var(--lost-text);
+  border-color: #fca5a5;
+}
+
+.btn-delete:hover {
+  background-color: var(--lost-bg);
+  border-color: var(--lost-text);
+}
+
+.btn-delete-confirm {
+  background-color: var(--lost-text);
+  color: var(--white);
+  border-color: var(--lost-text);
+}
+
+.btn-delete-confirm:hover {
+  background-color: #991b1b;
+  border-color: #991b1b;
+}
+
+/* ---------- 8. Modals ---------- */
+.admin-modal-card {
+  max-width: 520px;
+}
+
+.admin-modal-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-delete-warning {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #92400e;
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 18px;
+}
+
+/* ---------- 9. Responsive Breakpoints ---------- */
+@media (max-width: 1120px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .admin-filter-bar {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .admin-filter-search {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-filter-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .admin-filter-search {
+    grid-column: span 2;
+  }
+
+  .admin-filter-actions {
+    grid-column: span 2;
+  }
+
+  .admin-filter-btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .admin-stat-pending {
+    grid-column: span 2;
+  }
+
+  .admin-filter-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-filter-search,
+  .admin-filter-actions {
+    grid-column: span 1;
+  }
+}

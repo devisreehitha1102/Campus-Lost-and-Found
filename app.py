@@ -18,6 +18,7 @@ import sqlite3
 from urllib.parse import urlparse
 import uuid
 
+import click
 from flask import (
     Flask,
     abort,
@@ -66,6 +67,8 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB maximum upload size
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 ALLOWED_CATEGORIES = {"ID Card", "Electronics", "Books", "Keys", "Others"}
 ALLOWED_STATUSES = {"lost", "found"}
+ALLOWED_APPROVAL_STATUSES = {"Pending", "Approved", "Rejected"}
+ALLOWED_REPORT_STATUSES = {"Open", "Resolved", "Returned"}
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # Ensure the uploads folder exists
@@ -106,7 +109,20 @@ def init_db():
             """
         )
 
-        # 2. Items table (kept backward compatible with existing records)
+        # 2. Administrators table (separate from students; hashed passwords only)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admins (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+        # 3. Items table (kept backward compatible with existing records)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS items (
@@ -121,12 +137,15 @@ def init_db():
                 student_id INTEGER REFERENCES students(id),
                 report_status TEXT NOT NULL DEFAULT 'Open',
                 returned_at TEXT,
+                approval_status TEXT NOT NULL DEFAULT 'Pending' CHECK (approval_status IN ('Pending', 'Approved', 'Rejected')),
+                reviewed_at TEXT,
+                reviewed_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
             """
         )
 
-        # 3. Safe migration for older campusfind.db files (preserves all rows!)
+        # 4. Safe migration for older campusfind.db files (preserves all rows!)
         existing_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(items)").fetchall()
         }
@@ -140,8 +159,21 @@ def init_db():
             )
         if "returned_at" not in existing_columns:
             conn.execute("ALTER TABLE items ADD COLUMN returned_at TEXT")
+        if "approval_status" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE items ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'Pending' "
+                "CHECK (approval_status IN ('Pending', 'Approved', 'Rejected'))"
+            )
+            # Keep pre-existing reports visible on the live student site after migration.
+            conn.execute("UPDATE items SET approval_status = 'Approved'")
+        if "reviewed_at" not in existing_columns:
+            conn.execute("ALTER TABLE items ADD COLUMN reviewed_at TEXT")
+        if "reviewed_by" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE items ADD COLUMN reviewed_by INTEGER REFERENCES admins(id) ON DELETE SET NULL"
+            )
 
-        # 4. Claims table for found-item ownership verification and approval
+        # 5. Claims table for found-item ownership verification and approval
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS claims (
@@ -184,6 +216,11 @@ def serialize_item(row, current_student_id=None, approved_item_ids=None):
         else ""
     )
     report_status = row["report_status"] or "Open"
+    approval_status = (
+        row["approval_status"]
+        if "approval_status" in row.keys() and row["approval_status"]
+        else "Approved"
+    )
     is_owner = (
         current_student_id is not None
         and "student_id" in row.keys()
@@ -204,10 +241,12 @@ def serialize_item(row, current_student_id=None, approved_item_ids=None):
         "image_filename": image_filename,
         "image_url": image_url,
         "report_status": report_status,
+        "approval_status": approval_status,
         "is_owner": is_owner,
         "has_approved_claim": has_approved_claim,
         "can_claim": (
             row["status"] == "found"
+            and approval_status == "Approved"
             and report_status != "Returned"
             and not is_owner
         ),
@@ -221,14 +260,14 @@ def serialize_item(row, current_student_id=None, approved_item_ids=None):
 
 def query_items(status=None, search="", category="all", location="all", limit=None):
     """
-    Fetch public items from SQLite using parameterized queries (?).
+    Fetch approved public items from SQLite using parameterized queries (?).
     Parameterized queries safely prevent SQL injection attacks.
     """
     sql = (
         "SELECT id, status, name, category, description, location, "
-        "date_reported, image_filename, student_id, report_status FROM items"
+        "date_reported, image_filename, student_id, report_status, approval_status FROM items"
     )
-    conditions = []
+    conditions = ["approval_status = 'Approved'"]
     params = []
 
     if status in ALLOWED_STATUSES:
@@ -269,7 +308,7 @@ def get_student_items(student_id, status=None):
     """Fetch only items owned by the given logged-in student_id."""
     sql = (
         "SELECT id, status, name, category, description, location, "
-        "date_reported, image_filename, student_id, report_status FROM items "
+        "date_reported, image_filename, student_id, report_status, approval_status FROM items "
         "WHERE student_id = ?"
     )
     params = [student_id]
@@ -405,7 +444,7 @@ def get_my_submitted_claims(claimant_id):
 
 
 def get_counts():
-    """Return total, lost, and found item counts from the database."""
+    """Return total, lost, and found counts for publicly approved items."""
     with get_db() as conn:
         row = conn.execute(
             """
@@ -414,6 +453,7 @@ def get_counts():
                 SUM(CASE WHEN status = 'lost' THEN 1 ELSE 0 END) AS lost,
                 SUM(CASE WHEN status = 'found' THEN 1 ELSE 0 END) AS found
             FROM items
+            WHERE approval_status = 'Approved'
             """
         ).fetchone()
 
@@ -424,11 +464,160 @@ def get_counts():
     }
 
 
+def get_admin_counts():
+    """Return overall report metrics across all items for the admin dashboard."""
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'lost' THEN 1 ELSE 0 END) AS lost,
+                SUM(CASE WHEN status = 'found' THEN 1 ELSE 0 END) AS found,
+                SUM(CASE WHEN report_status = 'Returned' THEN 1 ELSE 0 END) AS returned,
+                SUM(CASE WHEN approval_status = 'Pending' THEN 1 ELSE 0 END) AS pending
+            FROM items
+            """
+        ).fetchone()
+
+    return {
+        "total": row["total"] or 0,
+        "lost": row["lost"] or 0,
+        "found": row["found"] or 0,
+        "returned": row["returned"] or 0,
+        "pending": row["pending"] or 0,
+    }
+
+
+def query_admin_items(
+    search="",
+    item_type="all",
+    category="all",
+    approval_status="all",
+    report_status="all",
+):
+    """
+    Fetch items for the admin dashboard with search, filters, reporter info,
+    reviewer info, and claim counts using parameterized queries.
+    """
+    sql = """
+        SELECT
+            i.id,
+            i.status,
+            i.name,
+            i.category,
+            i.description,
+            i.location,
+            i.date_reported,
+            i.image_filename,
+            i.report_status,
+            i.approval_status,
+            i.returned_at,
+            i.reviewed_at,
+            i.created_at,
+            s.full_name AS reporter_name,
+            s.email AS reporter_email,
+            a.full_name AS reviewer_name,
+            (SELECT COUNT(*) FROM claims c WHERE c.item_id = i.id) AS claim_count,
+            (
+                SELECT COUNT(*) FROM claims c
+                WHERE c.item_id = i.id AND c.status = 'Pending'
+            ) AS pending_claim_count
+        FROM items i
+        LEFT JOIN students s ON s.id = i.student_id
+        LEFT JOIN admins a ON a.id = i.reviewed_by
+    """
+    conditions = []
+    params = []
+
+    if search:
+        like_term = f"%{search.lower()}%"
+        conditions.append(
+            "("
+            "LOWER(i.name) LIKE ? OR "
+            "LOWER(i.description) LIKE ? OR "
+            "LOWER(i.location) LIKE ? OR "
+            "LOWER(COALESCE(s.full_name, '')) LIKE ? OR "
+            "LOWER(COALESCE(s.email, '')) LIKE ?"
+            ")"
+        )
+        params.extend([like_term] * 5)
+
+    if item_type in ALLOWED_STATUSES:
+        conditions.append("i.status = ?")
+        params.append(item_type)
+
+    if category in ALLOWED_CATEGORIES:
+        conditions.append("i.category = ?")
+        params.append(category)
+
+    if approval_status in ALLOWED_APPROVAL_STATUSES:
+        conditions.append("i.approval_status = ?")
+        params.append(approval_status)
+
+    if report_status in ALLOWED_REPORT_STATUSES:
+        conditions.append("i.report_status = ?")
+        params.append(report_status)
+
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+
+    sql += """
+        ORDER BY
+            CASE i.approval_status
+                WHEN 'Pending' THEN 0
+                WHEN 'Approved' THEN 1
+                ELSE 2
+            END,
+            i.date_reported DESC,
+            i.id DESC
+    """
+
+    with get_db() as conn:
+        rows = conn.execute(sql, params).fetchall()
+
+    results = []
+    for row in rows:
+        image_filename = row["image_filename"] or ""
+        image_url = (
+            url_for("static", filename=f"uploads/{image_filename}")
+            if image_filename
+            else ""
+        )
+        results.append(
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "name": row["name"],
+                "category": row["category"],
+                "description": row["description"],
+                "location": row["location"],
+                "date": format_display_date(row["date_reported"]),
+                "date_raw": row["date_reported"],
+                "image_url": image_url,
+                "report_status": row["report_status"] or "Open",
+                "approval_status": row["approval_status"] or "Pending",
+                "returned_at": format_display_date(row["returned_at"]),
+                "reviewed_at": format_display_date(row["reviewed_at"]),
+                "created_at": format_display_date(row["created_at"]),
+                "reporter_name": row["reporter_name"] or "Pre-login Report",
+                "reporter_email": row["reporter_email"] or "Not linked",
+                "reviewer_name": row["reviewer_name"] or "",
+                "claim_count": row["claim_count"] or 0,
+                "pending_claim_count": row["pending_claim_count"] or 0,
+            }
+        )
+    return results
+
+
 def get_locations(status):
-    """Return sorted unique campus locations for a given item status."""
+    """Return sorted unique campus locations for approved items of a given status."""
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT DISTINCT location FROM items WHERE status = ? ORDER BY location COLLATE NOCASE ASC",
+            """
+            SELECT DISTINCT location FROM items
+            WHERE status = ? AND approval_status = 'Approved'
+            ORDER BY location COLLATE NOCASE ASC
+            """,
             (status,),
         ).fetchall()
     return [row["location"] for row in rows]
@@ -460,10 +649,69 @@ def get_current_student():
     }
 
 
+def get_current_admin():
+    """Return the logged-in administrator's safe profile dict (never password_hash)."""
+    admin_id = session.get("admin_id")
+    if not admin_id:
+        return None
+
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, full_name, email FROM admins WHERE id = ?",
+            (admin_id,),
+        ).fetchone()
+
+    if not row:
+        session.pop("admin_id", None)
+        return None
+
+    return {
+        "id": row["id"],
+        "full_name": row["full_name"],
+        "email": row["email"],
+    }
+
+
+def get_csrf_token():
+    """Return a per-session CSRF token, creating one lazily when needed."""
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_hex(32)
+        session["csrf_token"] = token
+    return token
+
+
+def is_valid_csrf_token():
+    """Validate the submitted CSRF token using a constant-time comparison."""
+    expected = session.get("csrf_token", "")
+    submitted = (
+        request.form.get("csrf_token", "")
+        or request.headers.get("X-CSRF-Token", "")
+    )
+    if not expected or not submitted:
+        return False
+    return secrets.compare_digest(expected, submitted)
+
+
+def require_valid_csrf():
+    """Reject state-changing requests that lack a valid session CSRF token."""
+    if not is_valid_csrf_token():
+        abort(403, description="Invalid or missing security token. Please refresh and try again.")
+
+
 @app.context_processor
 def inject_current_student():
     """Make current_student available to every HTML template (e.g., navbar)."""
     return {"current_student": get_current_student()}
+
+
+@app.context_processor
+def inject_admin_and_csrf():
+    """Expose current_admin and lazy csrf_token helper to templates."""
+    return {
+        "current_admin": get_current_admin(),
+        "csrf_token": get_csrf_token,
+    }
 
 
 def login_required(view_func):
@@ -475,6 +723,50 @@ def login_required(view_func):
             flash("Please log in to continue.", "info")
             return redirect(url_for("login", next=request.path))
         return view_func(*args, **kwargs)
+
+    return wrapper
+
+
+def admin_required(view_func):
+    """
+    Decorator protecting all administrator routes.
+    - Authenticated students are strictly denied with HTTP 403.
+    - Logged-out POST requests receive HTTP 401.
+    - Logged-out GET requests are redirected to the separate admin login page.
+    """
+
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        if get_current_admin():
+            return view_func(*args, **kwargs)
+
+        if get_current_student():
+            return (
+                render_template(
+                    "admin-error.html",
+                    status_code=403,
+                    error_title="Administrator Access Required",
+                    error_message=(
+                        "Student accounts cannot access the CampusFind admin area. "
+                        "Please sign in with an authorized administrator account."
+                    ),
+                ),
+                403,
+            )
+
+        if request.method == "POST":
+            return (
+                render_template(
+                    "admin-error.html",
+                    status_code=401,
+                    error_title="Administrator Sign-In Required",
+                    error_message="Please sign in as an administrator before performing this action.",
+                ),
+                401,
+            )
+
+        flash("Please sign in with an administrator account to continue.", "info")
+        return redirect(url_for("admin_login", next=request.path))
 
     return wrapper
 
@@ -492,6 +784,55 @@ def get_safe_next_url(next_url):
     ):
         return url_for("dashboard")
     return next_url
+
+
+def get_safe_admin_next_url(next_url):
+    """Allow only internal relative redirects within the /admin area."""
+    if not next_url:
+        return url_for("admin_dashboard")
+    parsed = urlparse(next_url)
+    if (
+        parsed.scheme
+        or parsed.netloc
+        or not next_url.startswith("/admin")
+        or next_url.startswith("//")
+        or parsed.path in {"/admin/login", "/admin/logout"}
+    ):
+        return url_for("admin_dashboard")
+    return next_url
+
+
+def parse_admin_filters(source):
+    """Extract and validate admin dashboard filter parameters."""
+    search = source.get("q", "").strip()[:100]
+    item_type = source.get("type", "all").strip().lower()
+    category = source.get("category", "all").strip()
+    approval_status = source.get("approval_status", "all").strip()
+    report_status = source.get("report_status", "all").strip()
+
+    return {
+        "q": search,
+        "type": item_type if item_type in ALLOWED_STATUSES else "all",
+        "category": category if category in ALLOWED_CATEGORIES else "all",
+        "approval_status": (
+            approval_status if approval_status in ALLOWED_APPROVAL_STATUSES else "all"
+        ),
+        "report_status": (
+            report_status if report_status in ALLOWED_REPORT_STATUSES else "all"
+        ),
+    }
+
+
+def redirect_to_admin_dashboard(source):
+    """Redirect back to /admin/dashboard while keeping only validated filter params."""
+    filters = parse_admin_filters(source)
+    params = {}
+    if filters["q"]:
+        params["q"] = filters["q"]
+    for key in ("type", "category", "approval_status", "report_status"):
+        if filters[key] != "all":
+            params[key] = filters[key]
+    return redirect(url_for("admin_dashboard", **params))
 
 
 # ==================================================
@@ -545,11 +886,17 @@ def save_uploaded_image(file_storage):
 
 
 def remove_uploaded_file(filename):
-    """Delete an uploaded file safely if a database insert fails."""
+    """Delete an uploaded file safely inside UPLOAD_FOLDER only."""
     if not filename:
         return
-    file_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-    if os.path.isfile(file_path):
+    upload_root = os.path.realpath(app.config["UPLOAD_FOLDER"])
+    safe_name = os.path.basename(filename)
+    file_path = os.path.realpath(os.path.join(upload_root, safe_name))
+    try:
+        inside_upload_dir = os.path.commonpath([upload_root, file_path]) == upload_root
+    except ValueError:
+        return
+    if inside_upload_dir and os.path.isfile(file_path):
         os.remove(file_path)
 
 
@@ -587,14 +934,14 @@ def validate_registration_form(form_data):
     return values, password, errors
 
 
-def validate_login_form(form_data):
+def validate_login_form(form_data, email_error="Please enter a valid college email."):
     """Validate email and password presence on login."""
     values = {"email": form_data.get("email", "").strip().lower()}
     password = form_data.get("password", "")
     errors = {}
 
     if not values["email"] or not EMAIL_REGEX.match(values["email"]):
-        errors["email"] = "Please enter a valid college email."
+        errors["email"] = email_error
     if not password:
         errors["password"] = "Please enter your password."
 
@@ -676,9 +1023,10 @@ def handle_report_submission(status, template_name, redirect_endpoint):
                     """
                     INSERT INTO items (
                         status, name, category, description, location,
-                        date_reported, image_filename, student_id, report_status
+                        date_reported, image_filename, student_id, report_status,
+                        approval_status
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         status,
@@ -690,6 +1038,7 @@ def handle_report_submission(status, template_name, redirect_endpoint):
                         saved_filename,
                         student["id"],
                         "Open",
+                        "Pending",
                     ),
                 )
                 conn.commit()
@@ -859,9 +1208,9 @@ def claim_item(item_id):
         item_row = conn.execute(
             """
             SELECT id, status, name, category, description, location,
-                   date_reported, image_filename, student_id, report_status
+                   date_reported, image_filename, student_id, report_status, approval_status
             FROM items
-            WHERE id = ? AND status = 'found'
+            WHERE id = ? AND status = 'found' AND approval_status = 'Approved'
             """,
             (item_id,),
         ).fetchone()
@@ -1265,8 +1614,369 @@ def api_items():
 
 
 # ==================================================
-# 10. ERROR HANDLERS
+# 10. ADMINISTRATOR AUTHENTICATION & MANAGEMENT ROUTES
 # ==================================================
+@app.after_request
+def add_admin_security_headers(response):
+    """Prevent caching and framing of administrator pages."""
+    if request.path.startswith("/admin"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    """Separate login page for authorized CampusFind administrators."""
+    if get_current_admin():
+        return redirect(url_for("admin_dashboard"))
+
+    next_url = request.args.get("next", "") or request.form.get("next", "")
+
+    if request.method == "POST":
+        require_valid_csrf()
+        values, password, errors = validate_login_form(
+            request.form,
+            email_error="Please enter a valid administrator email.",
+        )
+
+        if not errors:
+            with get_db() as conn:
+                admin = conn.execute(
+                    "SELECT id, full_name, email, password_hash FROM admins WHERE email = ?",
+                    (values["email"],),
+                ).fetchone()
+
+            if admin and check_password_hash(admin["password_hash"], password):
+                session.clear()
+                session["admin_id"] = admin["id"]
+                session["csrf_token"] = secrets.token_hex(32)
+                flash(f"Signed in as administrator {admin['full_name']}.", "success")
+                return redirect(get_safe_admin_next_url(next_url))
+
+            errors["form"] = "Invalid administrator email or password."
+
+        return (
+            render_template(
+                "admin-login.html",
+                errors=errors,
+                form_data=values,
+                next_url=next_url,
+            ),
+            401 if "form" in errors else 400,
+        )
+
+    return render_template(
+        "admin-login.html",
+        errors={},
+        form_data={},
+        next_url=next_url,
+    )
+
+
+@app.route("/admin/logout", methods=["POST"])
+@admin_required
+def admin_logout():
+    """Log out the active administrator session (CSRF protected)."""
+    require_valid_csrf()
+    session.clear()
+    flash("You have been logged out of the Admin Portal.", "info")
+    return redirect(url_for("admin_login"))
+
+
+@app.route("/admin")
+@admin_required
+def admin_index():
+    """Redirect /admin to the admin dashboard."""
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/dashboard")
+@admin_required
+def admin_dashboard():
+    """Protected administrator dashboard for moderating lost and found reports."""
+    admin = get_current_admin()
+    filters = parse_admin_filters(request.args)
+    stats = get_admin_counts()
+    reports = query_admin_items(
+        search=filters["q"],
+        item_type=filters["type"],
+        category=filters["category"],
+        approval_status=filters["approval_status"],
+        report_status=filters["report_status"],
+    )
+    has_active_filters = bool(
+        filters["q"]
+        or filters["type"] != "all"
+        or filters["category"] != "all"
+        or filters["approval_status"] != "all"
+        or filters["report_status"] != "all"
+    )
+
+    return render_template(
+        "admin-dashboard.html",
+        admin=admin,
+        stats=stats,
+        reports=reports,
+        filters=filters,
+        has_active_filters=has_active_filters,
+        categories=sorted(ALLOWED_CATEGORIES),
+    )
+
+
+@app.route("/admin/reports/<int:item_id>/approve", methods=["POST"])
+@admin_required
+def admin_approve_report(item_id):
+    """Approve a report so it becomes visible on the public Lost/Found pages."""
+    require_valid_csrf()
+    admin = get_current_admin()
+
+    with get_db() as conn:
+        item = conn.execute(
+            "SELECT id, name, approval_status FROM items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            abort(404)
+
+        if item["approval_status"] == "Approved":
+            flash(f"Report \"{item['name']}\" is already approved.", "info")
+            return redirect_to_admin_dashboard(request.form)
+
+        conn.execute(
+            """
+            UPDATE items
+            SET approval_status = 'Approved',
+                reviewed_at = CURRENT_TIMESTAMP,
+                reviewed_by = ?
+            WHERE id = ?
+            """,
+            (admin["id"], item_id),
+        )
+        conn.commit()
+
+    flash(f"Approved report \"{item['name']}\". It is now visible publicly.", "success")
+    return redirect_to_admin_dashboard(request.form)
+
+
+@app.route("/admin/reports/<int:item_id>/reject", methods=["POST"])
+@admin_required
+def admin_reject_report(item_id):
+    """Reject a report so it stays hidden from public listings."""
+    require_valid_csrf()
+    admin = get_current_admin()
+
+    with get_db() as conn:
+        item = conn.execute(
+            "SELECT id, name, approval_status, report_status FROM items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            abort(404)
+
+        if item["report_status"] == "Returned":
+            flash(
+                f"Cannot reject \"{item['name']}\" because it has already been returned.",
+                "error",
+            )
+            return redirect_to_admin_dashboard(request.form)
+
+        if item["approval_status"] == "Rejected":
+            flash(f"Report \"{item['name']}\" is already rejected.", "info")
+            return redirect_to_admin_dashboard(request.form)
+
+        conn.execute(
+            """
+            UPDATE items
+            SET approval_status = 'Rejected',
+                reviewed_at = CURRENT_TIMESTAMP,
+                reviewed_by = ?
+            WHERE id = ?
+            """,
+            (admin["id"], item_id),
+        )
+        conn.commit()
+
+    flash(f"Rejected report \"{item['name']}\". It is hidden from public pages.", "info")
+    return redirect_to_admin_dashboard(request.form)
+
+
+@app.route("/admin/reports/<int:item_id>/return", methods=["POST"])
+@admin_required
+def admin_mark_returned(item_id):
+    """Mark an approved lost or found report as Returned."""
+    require_valid_csrf()
+    admin = get_current_admin()
+
+    with get_db() as conn:
+        item = conn.execute(
+            "SELECT id, name, approval_status, report_status FROM items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            abort(404)
+
+        if item["report_status"] == "Returned":
+            flash(f"Report \"{item['name']}\" is already marked as Returned.", "info")
+            return redirect_to_admin_dashboard(request.form)
+
+        if item["approval_status"] == "Rejected":
+            flash(
+                f"Cannot mark rejected report \"{item['name']}\" as Returned.",
+                "error",
+            )
+            return redirect_to_admin_dashboard(request.form)
+
+        if item["approval_status"] != "Approved":
+            flash(
+                f"Please approve \"{item['name']}\" before marking it as Returned.",
+                "error",
+            )
+            return redirect_to_admin_dashboard(request.form)
+
+        conn.execute(
+            """
+            UPDATE items
+            SET report_status = 'Returned',
+                returned_at = CURRENT_TIMESTAMP,
+                reviewed_at = CURRENT_TIMESTAMP,
+                reviewed_by = ?
+            WHERE id = ?
+            """,
+            (admin["id"], item_id),
+        )
+        conn.commit()
+
+    flash(f"Marked \"{item['name']}\" as Returned.", "success")
+    return redirect_to_admin_dashboard(request.form)
+
+
+@app.route("/admin/reports/<int:item_id>/delete", methods=["POST"])
+@admin_required
+def admin_delete_report(item_id):
+    """Delete an inappropriate or duplicate report and any associated claims."""
+    require_valid_csrf()
+
+    if request.form.get("confirm_delete") != "yes":
+        flash("Please confirm deletion before removing a report.", "error")
+        return redirect_to_admin_dashboard(request.form)
+
+    image_filename = None
+    still_referenced = False
+    item_name = ""
+
+    with get_db() as conn:
+        item = conn.execute(
+            "SELECT id, name, image_filename FROM items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            abort(404)
+
+        item_name = item["name"]
+        image_filename = item["image_filename"]
+
+        # Remove linked claims first so foreign key constraints stay satisfied.
+        conn.execute("DELETE FROM claims WHERE item_id = ?", (item_id,))
+        conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        conn.commit()
+
+        if image_filename:
+            ref_row = conn.execute(
+                "SELECT 1 FROM items WHERE image_filename = ? LIMIT 1",
+                (image_filename,),
+            ).fetchone()
+            still_referenced = ref_row is not None
+
+    if image_filename and not still_referenced:
+        remove_uploaded_file(image_filename)
+
+    flash(f"Deleted report \"{item_name}\".", "success")
+    return redirect_to_admin_dashboard(request.form)
+
+
+# ==================================================
+# 11. FLASK CLI COMMANDS (Secure Admin Provisioning)
+# ==================================================
+@app.cli.command("create-admin")
+def create_admin_command():
+    """Interactively create a CampusFind administrator account with a hashed password."""
+    full_name = click.prompt("Administrator full name").strip()
+    if len(full_name) < 2 or len(full_name) > 80:
+        raise click.ClickException("Full name must be between 2 and 80 characters.")
+
+    email = click.prompt("Administrator email").strip().lower()
+    if not email or not EMAIL_REGEX.match(email) or len(email) > 120:
+        raise click.ClickException("Please enter a valid email address.")
+
+    password = click.prompt(
+        "Administrator password (min 8 characters; 12+ recommended)",
+        hide_input=True,
+        confirmation_prompt=True,
+    )
+    if len(password) < 8:
+        raise click.ClickException("Password must be at least 8 characters long.")
+
+    password_hash = generate_password_hash(password)
+
+    try:
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO admins (full_name, email, password_hash)
+                VALUES (?, ?, ?)
+                """,
+                (full_name, email, password_hash),
+            )
+            conn.commit()
+    except sqlite3.IntegrityError:
+        raise click.ClickException(f"An administrator with email '{email}' already exists.")
+
+    click.echo(f"Administrator account created successfully for {email}.")
+
+
+# ==================================================
+# 12. ERROR HANDLERS
+# ==================================================
+@app.errorhandler(403)
+def handle_forbidden(error):
+    """Render a styled 403 page for admin route authorization or CSRF errors."""
+    if request.path.startswith("/admin"):
+        message = (
+            getattr(error, "description", "")
+            or "You do not have permission to access this resource."
+        )
+        return (
+            render_template(
+                "admin-error.html",
+                status_code=403,
+                error_title="Access Denied",
+                error_message=message,
+            ),
+            403,
+        )
+    return error
+
+
+@app.errorhandler(404)
+def handle_not_found(error):
+    """Render a styled 404 page for missing admin routes or reports."""
+    if request.path.startswith("/admin"):
+        return (
+            render_template(
+                "admin-error.html",
+                status_code=404,
+                error_title="Report or Page Not Found",
+                error_message="The requested admin page or report could not be found.",
+            ),
+            404,
+        )
+    return error
+
+
 @app.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(_error):
     """Show a friendly validation message if an uploaded image exceeds 5 MB."""

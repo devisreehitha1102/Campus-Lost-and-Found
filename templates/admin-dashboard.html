@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — CampusFind</title>
+  <meta
+    name="description"
+    content="Review, approve, reject, mark returned, and delete CampusFind lost and found reports."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('admin_dashboard') }}" class="brand" aria-label="CampusFind Admin Home">
+        <span class="brand-icon admin-brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+        <span class="admin-nav-pill">Admin</span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Admin navigation">
+        <a href="{{ url_for('admin_dashboard') }}" class="nav-link active">Dashboard</a>
+        <a href="{{ url_for('index') }}" class="nav-link">Public Home</a>
+        <a href="{{ url_for('lost_items') }}" class="nav-link">Lost Page</a>
+        <a href="{{ url_for('found_items') }}" class="nav-link">Found Page</a>
+        <form method="POST" action="{{ url_for('admin_logout') }}" class="nav-logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-nav-logout">Admin Logout</button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Admin Welcome Header -->
+    <section class="dash-hero admin-hero">
+      <div class="container dash-hero-inner">
+        <div>
+          <span class="hero-badge auth-badge admin-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Administrator Console
+          </span>
+          <h1 class="dash-title">Welcome, {{ admin.full_name }}</h1>
+          <p class="dash-subtitle">{{ admin.email }} &bull; Moderate reports and track returned items</p>
+        </div>
+
+        <div class="dash-actions">
+          {% if stats.pending > 0 %}
+            <a
+              href="{{ url_for('admin_dashboard', approval_status='Pending') }}"
+              class="btn btn-primary"
+            >
+              Review Pending ({{ stats.pending }})
+            </a>
+          {% endif %}
+          <a href="{{ url_for('index') }}" class="btn btn-secondary">
+            View Public Portal
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Body -->
+    <section class="dash-section">
+      <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack dash-flash">
+              {% for category, message in messages %}
+                <div class="flash-message flash-{{ category }}" role="status">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <!-- Pending Reports Alert -->
+        {% if stats.pending > 0 %}
+          <div class="notify-banner admin-pending-banner" role="status">
+            <div class="notify-dot admin-pending-dot" aria-hidden="true"></div>
+            <div>
+              <strong>
+                {{ stats.pending }} report{% if stats.pending != 1 %}s{% endif %} awaiting review
+              </strong>
+              <span>
+                Pending reports stay hidden from students until an administrator approves them.
+              </span>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- 5 Summary KPI Cards -->
+        <div class="admin-stats-grid" aria-label="CampusFind report statistics">
+          <div class="dash-stat-card admin-stat-card">
+            <span class="dash-stat-label">Total Reported Items</span>
+            <strong class="dash-stat-value">{{ stats.total }}</strong>
+          </div>
+          <div class="dash-stat-card admin-stat-card">
+            <span class="dash-stat-label">Total Lost Items</span>
+            <strong class="dash-stat-value text-lost">{{ stats.lost }}</strong>
+          </div>
+          <div class="dash-stat-card admin-stat-card">
+            <span class="dash-stat-label">Total Found Items</span>
+            <strong class="dash-stat-value text-found">{{ stats.found }}</strong>
+          </div>
+          <div class="dash-stat-card admin-stat-card">
+            <span class="dash-stat-label">Total Returned Items</span>
+            <strong class="dash-stat-value text-returned">{{ stats.returned }}</strong>
+          </div>
+          <div class="dash-stat-card admin-stat-card admin-stat-pending">
+            <span class="dash-stat-label">Pending Reports</span>
+            <strong class="dash-stat-value text-pending">{{ stats.pending }}</strong>
+          </div>
+        </div>
+
+        <!-- Manage Reports Section -->
+        <div class="dash-group" id="manage-reports">
+          <div class="dash-group-header admin-group-header">
+            <div class="admin-group-title">
+              <h2>Manage All Reports</h2>
+              <span class="dash-count">{{ reports | length }}</span>
+            </div>
+            <p class="admin-results-note">
+              Showing {{ reports | length }} of {{ stats.total }} total report{% if stats.total != 1 %}s{% endif %}
+            </p>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <form
+            class="admin-filter-bar"
+            id="adminFilterForm"
+            method="GET"
+            action="{{ url_for('admin_dashboard') }}"
+            aria-label="Search and filter all reports"
+          >
+            <div class="admin-filter-field admin-filter-search">
+              <label for="adminSearch">Search</label>
+              <div class="admin-search-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+                </svg>
+                <input
+                  type="search"
+                  id="adminSearch"
+                  name="q"
+                  value="{{ filters.q }}"
+                  placeholder="Item, location, or reporter..."
+                  maxlength="100"
+                />
+              </div>
+            </div>
+
+            <div class="admin-filter-field">
+              <label for="typeFilter">Type</label>
+              <select id="typeFilter" name="type">
+                <option value="all" {% if filters.type == 'all' %}selected{% endif %}>All Types</option>
+                <option value="lost" {% if filters.type == 'lost' %}selected{% endif %}>Lost</option>
+                <option value="found" {% if filters.type == 'found' %}selected{% endif %}>Found</option>
+              </select>
+            </div>
+
+            <div class="admin-filter-field">
+              <label for="categoryFilter">Category</label>
+              <select id="categoryFilter" name="category">
+                <option value="all" {% if filters.category == 'all' %}selected{% endif %}>All Categories</option>
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="admin-filter-field">
+              <label for="approvalFilter">Review Status</label>
+              <select id="approvalFilter" name="approval_status">
+                <option value="all" {% if filters.approval_status == 'all' %}selected{% endif %}>All Reviews</option>
+                <option value="Pending" {% if filters.approval_status == 'Pending' %}selected{% endif %}>Pending</option>
+                <option value="Approved" {% if filters.approval_status == 'Approved' %}selected{% endif %}>Approved</option>
+                <option value="Rejected" {% if filters.approval_status == 'Rejected' %}selected{% endif %}>Rejected</option>
+              </select>
+            </div>
+
+            <div class="admin-filter-field">
+              <label for="reportStatusFilter">Item Status</label>
+              <select id="reportStatusFilter" name="report_status">
+                <option value="all" {% if filters.report_status == 'all' %}selected{% endif %}>All States</option>
+                <option value="Open" {% if filters.report_status == 'Open' %}selected{% endif %}>Open</option>
+                <option value="Resolved" {% if filters.report_status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                <option value="Returned" {% if filters.report_status == 'Returned' %}selected{% endif %}>Returned</option>
+              </select>
+            </div>
+
+            <div class="admin-filter-actions">
+              <button type="submit" class="btn btn-primary admin-filter-btn">Apply</button>
+              {% if has_active_filters %}
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary admin-filter-btn">Reset</a>
+              {% endif %}
+            </div>
+          </form>
+
+          <!-- Reports Table -->
+          {% if reports %}
+            <div class="dash-table-wrap admin-table-wrap">
+              <table class="dash-table admin-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th>Location &amp; Date</th>
+                    <th>Reporter</th>
+                    <th>Review</th>
+                    <th>Item Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in reports %}
+                    <tr>
+                      <td>
+                        <div class="dash-item-cell admin-item-cell">
+                          {% if item.image_url %}
+                            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="dash-thumb" />
+                          {% else %}
+                            <div class="admin-thumb-fallback" aria-hidden="true">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polyline points="21 15 16 10 5 21"></polyline>
+                              </svg>
+                            </div>
+                          {% endif %}
+                          <div class="admin-item-info">
+                            <p class="dash-item-name">
+                              <span class="admin-id-tag">#{{ item.id }}</span>
+                              {{ item.name }}
+                            </p>
+                            <p class="admin-item-cat">{{ item.category }}</p>
+                            <p class="dash-item-desc">{{ item.description }}</p>
+                            {% if item.claim_count > 0 %}
+                              <span class="admin-claim-chip">
+                                {{ item.claim_count }} claim{% if item.claim_count != 1 %}s{% endif %}
+                                {% if item.pending_claim_count > 0 %}
+                                  ({{ item.pending_claim_count }} pending)
+                                {% endif %}
+                              </span>
+                            {% endif %}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td class="nowrap">
+                        <span class="status-pill status-{{ item.status }}">
+                          {{ item.status }}
+                        </span>
+                      </td>
+
+                      <td>
+                        <p class="admin-cell-primary">{{ item.location }}</p>
+                        <p class="admin-cell-muted nowrap">{{ item.date }}</p>
+                      </td>
+
+                      <td>
+                        <p class="admin-cell-primary">{{ item.reporter_name }}</p>
+                        <p class="admin-cell-muted admin-email-cell">{{ item.reporter_email }}</p>
+                      </td>
+
+                      <td class="nowrap">
+                        <span class="status-pill status-{{ item.approval_status | lower }}">
+                          {{ item.approval_status }}
+                        </span>
+                        {% if item.reviewed_at %}
+                          <p class="admin-cell-tiny">{{ item.reviewed_at }}</p>
+                        {% endif %}
+                      </td>
+
+                      <td class="nowrap">
+                        <span class="status-pill status-item-{{ item.report_status | lower }}">
+                          {{ item.report_status }}
+                        </span>
+                        {% if item.returned_at %}
+                          <p class="admin-cell-tiny">{{ item.returned_at }}</p>
+                        {% endif %}
+                      </td>
+
+                      <td>
+                        <div class="admin-actions-cell">
+                          <button
+                            type="button"
+                            class="btn btn-secondary admin-btn-sm js-view-report"
+                            data-id="{{ item.id }}"
+                            data-name="{{ item.name }}"
+                            data-type="{{ item.status }}"
+                            data-category="{{ item.category }}"
+                            data-location="{{ item.location }}"
+                            data-date="{{ item.date }}"
+                            data-description="{{ item.description }}"
+                            data-reporter="{{ item.reporter_name }}"
+                            data-reporter-email="{{ item.reporter_email }}"
+                            data-approval="{{ item.approval_status }}"
+                            data-report-status="{{ item.report_status }}"
+                            data-reviewed-by="{{ item.reviewer_name }}"
+                            data-reviewed-at="{{ item.reviewed_at }}"
+                            data-returned-at="{{ item.returned_at }}"
+                            data-claims="{{ item.claim_count }}"
+                            data-pending-claims="{{ item.pending_claim_count }}"
+                            data-image-url="{{ item.image_url }}"
+                          >
+                            View
+                          </button>
+
+                          {% if item.approval_status != 'Approved' %}
+                            <form method="POST" action="{{ url_for('admin_approve_report', item_id=item.id) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                              <input type="hidden" name="q" value="{{ filters.q }}" />
+                              <input type="hidden" name="type" value="{{ filters.type }}" />
+                              <input type="hidden" name="category" value="{{ filters.category }}" />
+                              <input type="hidden" name="approval_status" value="{{ filters.approval_status }}" />
+                              <input type="hidden" name="report_status" value="{{ filters.report_status }}" />
+                              <button type="submit" class="btn admin-btn-sm btn-approve">
+                                Approve
+                              </button>
+                            </form>
+                          {% endif %}
+
+                          {% if item.approval_status != 'Rejected' and item.report_status != 'Returned' %}
+                            <form method="POST" action="{{ url_for('admin_reject_report', item_id=item.id) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                              <input type="hidden" name="q" value="{{ filters.q }}" />
+                              <input type="hidden" name="type" value="{{ filters.type }}" />
+                              <input type="hidden" name="category" value="{{ filters.category }}" />
+                              <input type="hidden" name="approval_status" value="{{ filters.approval_status }}" />
+                              <input type="hidden" name="report_status" value="{{ filters.report_status }}" />
+                              <button type="submit" class="btn admin-btn-sm btn-reject">
+                                Reject
+                              </button>
+                            </form>
+                          {% endif %}
+
+                          {% if item.approval_status == 'Approved' and item.report_status != 'Returned' %}
+                            <form method="POST" action="{{ url_for('admin_mark_returned', item_id=item.id) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                              <input type="hidden" name="q" value="{{ filters.q }}" />
+                              <input type="hidden" name="type" value="{{ filters.type }}" />
+                              <input type="hidden" name="category" value="{{ filters.category }}" />
+                              <input type="hidden" name="approval_status" value="{{ filters.approval_status }}" />
+                              <input type="hidden" name="report_status" value="{{ filters.report_status }}" />
+                              <button type="submit" class="btn btn-primary admin-btn-sm">
+                                Mark Returned
+                              </button>
+                            </form>
+                          {% endif %}
+
+                          <button
+                            type="button"
+                            class="btn admin-btn-sm btn-delete js-delete-report"
+                            data-delete-url="{{ url_for('admin_delete_report', item_id=item.id) }}"
+                            data-item-id="{{ item.id }}"
+                            data-item-name="{{ item.name }}"
+                            data-claim-count="{{ item.claim_count }}"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state dash-empty">
+              {% if has_active_filters %}
+                <p class="empty-title">No reports match your filters</p>
+                <p class="empty-desc">Try adjusting your search keywords or resetting the active filters.</p>
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Reset Filters</a>
+              {% else %}
+                <p class="empty-title">No reports in the database yet</p>
+                <p class="empty-desc">Student lost and found submissions will appear here for review.</p>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;Secure report moderation for a trustworthy campus lost &amp; found portal.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Administrator Portal</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Report Details Modal -->
+  <div
+    class="modal-backdrop hidden"
+    id="adminDetailModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detailTitle"
+  >
+    <div class="modal-card admin-modal-card">
+      <div class="modal-header">
+        <div class="admin-modal-pills">
+          <span class="status-pill" id="detailTypePill">Lost</span>
+          <span class="status-pill" id="detailApprovalPill">Pending</span>
+          <span class="status-pill" id="detailStatusPill">Open</span>
+        </div>
+        <button type="button" class="modal-close" id="detailCloseBtn" aria-label="Close report details">
+          &times;
+        </button>
+      </div>
+
+      <div class="home-modal-image-wrap hidden" id="detailImageWrap">
+        <img id="detailImage" src="" alt="" />
+      </div>
+
+      <h3 class="modal-title" id="detailTitle">Report Title</h3>
+      <p class="modal-desc" id="detailDescription">Report description</p>
+
+      <dl class="modal-details">
+        <div>
+          <dt>Report ID</dt>
+          <dd id="detailId">-</dd>
+        </div>
+        <div>
+          <dt>Category</dt>
+          <dd id="detailCategory">-</dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd id="detailLocation">-</dd>
+        </div>
+        <div>
+          <dt>Date Reported</dt>
+          <dd id="detailDate">-</dd>
+        </div>
+        <div>
+          <dt>Reporter</dt>
+          <dd id="detailReporter">-</dd>
+        </div>
+        <div>
+          <dt>Reporter Email</dt>
+          <dd id="detailReporterEmail">-</dd>
+        </div>
+        <div>
+          <dt>Claims</dt>
+          <dd id="detailClaims">0</dd>
+        </div>
+        <div>
+          <dt>Last Reviewed</dt>
+          <dd id="detailReviewed">Not reviewed yet</dd>
+        </div>
+      </dl>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="detailDoneBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div
+    class="modal-backdrop hidden"
+    id="adminDeleteModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="deleteModalTitle"
+  >
+    <div class="modal-card admin-modal-card">
+      <div class="modal-header">
+        <span class="status-pill status-rejected">Confirm Deletion</span>
+        <button type="button" class="modal-close" id="deleteCloseBtn" aria-label="Close confirmation dialog">
+          &times;
+        </button>
+      </div>
+
+      <h3 class="modal-title" id="deleteModalTitle">Delete this report?</h3>
+      <p class="modal-desc" id="deleteModalDesc">
+        This action permanently removes the report and cannot be undone.
+      </p>
+      <p class="admin-delete-warning hidden" id="deleteClaimWarning"></p>
+
+      <form method="POST" id="adminDeleteForm" action="" class="modal-footer">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="confirm_delete" value="yes" />
+        <input type="hidden" name="q" value="{{ filters.q }}" />
+        <input type="hidden" name="type" value="{{ filters.type }}" />
+        <input type="hidden" name="category" value="{{ filters.category }}" />
+        <input type="hidden" name="approval_status" value="{{ filters.approval_status }}" />
+        <input type="hidden" name="report_status" value="{{ filters.report_status }}" />
+
+        <button type="button" class="btn btn-secondary" id="deleteCancelBtn">Cancel</button>
+        <button type="submit" class="btn btn-delete-confirm">Yes, Delete Report</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

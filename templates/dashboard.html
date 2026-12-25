@@ -247,9 +247,16 @@
                       <td>{{ item.location }}</td>
                       <td class="nowrap">{{ item.date }}</td>
                       <td>
-                        <span class="status-pill {% if item.report_status == 'Returned' %}status-returned{% else %}status-open{% endif %}">
-                          {{ item.report_status }}
-                        </span>
+                        <div class="claim-badges">
+                          <span class="status-pill {% if item.report_status == 'Returned' %}status-returned{% else %}status-open{% endif %}">
+                            {{ item.report_status }}
+                          </span>
+                          {% if item.approval_status == 'Pending' %}
+                            <span class="status-pill status-pending">Pending Review</span>
+                          {% elif item.approval_status == 'Rejected' %}
+                            <span class="status-pill status-rejected">Rejected</span>
+                          {% endif %}
+                        </div>
                       </td>
                       <td>
                         {% if item.report_status == 'Returned' %}
@@ -314,9 +321,16 @@
                       <td>{{ item.location }}</td>
                       <td class="nowrap">{{ item.date }}</td>
                       <td>
-                        <span class="status-pill {% if item.report_status == 'Resolved' %}status-found{% else %}status-open{% endif %}">
-                          {{ item.report_status }}
-                        </span>
+                        <div class="claim-badges">
+                          <span class="status-pill {% if item.report_status == 'Resolved' %}status-found{% else %}status-open{% endif %}">
+                            {{ item.report_status }}
+                          </span>
+                          {% if item.approval_status == 'Pending' %}
+                            <span class="status-pill status-pending">Pending Review</span>
+                          {% elif item.approval_status == 'Rejected' %}
+                            <span class="status-pill status-rejected">Rejected</span>
+                          {% endif %}
+                        </div>
                       </td>
                       <td>
                         <form method="POST" action="{{ url_for('toggle_item_status', item_id=item.id) }}">

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — CampusFind</title>
+  <meta
+    name="description"
+    content="Authorized administrator sign-in for the CampusFind management dashboard."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="CampusFind Home">
+        <span class="brand-icon admin-brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </span>
+        <span class="brand-text">Campus<span>Find</span></span>
+        <span class="admin-nav-pill">Admin</span>
+      </a>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Admin login navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Public Site</a>
+        <a href="{{ url_for('login') }}" class="nav-link">Student Login</a>
+        <a href="{{ url_for('admin_login') }}" class="btn btn-nav-login btn-admin-nav">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="auth-section admin-auth-section">
+      <div class="container auth-container">
+        <div class="auth-card admin-auth-card">
+          <div class="auth-header">
+            <span class="hero-badge auth-badge admin-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+              Authorized Access Only
+            </span>
+            <h1 class="auth-title">Admin Login</h1>
+            <p class="auth-subtitle">
+              Sign in with your administrator credentials to review and manage CampusFind reports.
+            </p>
+          </div>
+
+          {% if current_student %}
+            <div class="flash-message flash-info" role="status">
+              You are currently signed in as a student ({{ current_student.email }}).
+              Signing in here will switch your session to the Admin Portal.
+            </div>
+          {% endif %}
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              <div class="flash-stack">
+                {% for category, message in messages %}
+                  <div class="flash-message flash-{{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endwith %}
+
+          {% if errors.get('form') %}
+            <div class="form-error-banner" role="alert">{{ errors.get('form') }}</div>
+          {% endif %}
+
+          <form
+            class="auth-form"
+            id="adminLoginForm"
+            method="POST"
+            action="{{ url_for('admin_login') }}"
+            novalidate
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="next" value="{{ next_url }}" />
+
+            <div class="form-group {% if errors.get('email') %}has-error{% endif %}">
+              <label for="email">Administrator Email <span class="required-star">*</span></label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value="{{ form_data.get('email', '') }}"
+                placeholder="e.g., admin@college.edu"
+                maxlength="120"
+                autocomplete="username"
+                required
+              />
+              <span class="error-text" id="emailError" role="alert">{{ errors.get('email', '') }}</span>
+            </div>
+
+            <div class="form-group {% if errors.get('password') %}has-error{% endif %}">
+              <label for="password">Password <span class="required-star">*</span></label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your administrator password"
+                autocomplete="current-password"
+                required
+              />
+              <span class="error-text" id="passwordError" role="alert">{{ errors.get('password', '') }}</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg auth-submit admin-submit-btn">
+              Sign In to Admin Dashboard
+            </button>
+          </form>
+
+          <p class="auth-switch">
+            Looking for the student portal?
+            <a href="{{ url_for('login') }}">Go to Student Login</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <blockquote class="footer-quote">
+        &ldquo;Secure report moderation for a trustworthy campus lost &amp; found portal.&rdquo;
+      </blockquote>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 CampusFind &bull; Administrator Portal</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>
